@@ -9,9 +9,9 @@ Express 5, Prisma 7.10 y PostgreSQL 16.
 2. Clona esta base y apúntala a tu repositorio:
 
    ```bash
-   git clone https://github.com/cristianecheverri/parcial-web2-2026-2.git parcial2-web2-<tu-apellido>
-   cd parcial2-web2-<tu-apellido>
-   git remote set-url origin https://github.com/<tu-usuario>/parcial2-web2-<tu-apellido>.git
+   git clone https://github.com/cristianecheverri/parcial-web2-2026-2.git
+   cd parcial-web2-2026-2
+   git remote set-url origin <URL de tu repositorio>
    git push -u origin main
    ```
 
