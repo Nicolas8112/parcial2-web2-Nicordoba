@@ -1,0 +1,84 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: biblioteca-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-biblioteca}
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-biblioteca}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: biblioteca-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  core:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: biblioteca-core
+    environment:
+      PORT: 4001
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/biblioteca
+      REDIS_URL: redis://redis:6379
+      MULTAS_URL: http://multas:4002
+      TOKEN_INTERNO: ${TOKEN_INTERNO:-secreto-123}
+      JWT_SECRET: ${JWT_SECRET:-1060646470ncr3117748673}
+    ports:
+      - "4001:4001"
+    volumes:
+      - uploads_data:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  multas:
+    build:
+      context: ./servicios/multas
+      dockerfile: Dockerfile
+    container_name: biblioteca-multas
+    environment:
+      PORT: 4002
+      REDIS_URL: redis://redis:6379
+      TOKEN_INTERNO: ${TOKEN_INTERNO:-secreto-123}
+    ports:
+      - "4002:4002"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  gateway:
+    build:
+      context: ./servicios/gateway
+      dockerfile: Dockerfile
+    container_name: biblioteca-gateway
+    environment:
+      PORT: 4000
+      CORE_URL: http://core:4001
+      MULTAS_URL: http://multas:4002
+    ports:
+      - "4000:4000"
+    depends_on:
+      - core
+      - multas
+
+volumes:
+  pgdata:
+  uploads_data:

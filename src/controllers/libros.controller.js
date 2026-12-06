@@ -35,3 +35,12 @@ export async function crear(req, res, next) {
     next(error);
   }
 }
+
+export async function subirPortada(req, res, next) {
+  try {
+    const libroActualizado = await servicio.subirPortada(req.params.id, req.file);
+    res.json(libroActualizado);
+  } catch (error) {
+    next(error);
+  }
+}
