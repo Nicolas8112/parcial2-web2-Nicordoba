@@ -41,7 +41,7 @@ Solución basada en el sistema de biblioteca del Parcial 1, evolucionada hacia u
 ### 1. Clonar e instalar dependencias
 
 ```bash
-git clone <URL_DEL_REPOSITORIO>
+git clone https://github.com/Nicolas8112/parcial2-web2-Nicordoba.git
 cd parcial2-web2-Nicordoba
 npm install
 ```
