@@ -14,8 +14,8 @@ Solución basada en el sistema de biblioteca del Parcial 1, evolucionada hacia u
 
 | Servicio | Carpeta | Puerto | Rol |
 | :--- | :--- | :--- | :--- |
-| **Gateway** | `servicios/gateway` | `4000` | Único punto de entrada público (`http-proxy-middleware`), reenvía `/api`, `/portadas` y `/socket.io` (con upgrade WebSocket), bloquea `/multas` externo (`404`) y expone `GET /salud` verificando `core` y `multas`. |
-| **Core** | Raíz del proyecto | `4001` | API principal con Prisma y PostgreSQL, autenticación JWT y RBAC, subida de portadas (`/portadas/<archivo>`), eventos Socket.IO y reporte `/api/reportes/mas-prestados` con caché en Redis. |
+| **Gateway** | `servicios/gateway` | `4000` | Único punto de entrada público (`http-proxy-middleware`), reenvía `/api` y `/socket.io` (con upgrade WebSocket), bloquea `/multas` externo (`404`) y expone `GET /salud` verificando `core` y `multas`. |
+| **Core** | Raíz del proyecto | `4001` | API principal con Prisma y PostgreSQL, autenticación JWT y RBAC, subida de portadas (`/uploads/portadas/<archivo>`), eventos Socket.IO y reporte `/api/reportes/mas-prestados` con caché en Redis. |
 | **Multas** | `servicios/multas` | `4002` | Microservicio interno protegido con `x-token-interno` para calcular y consultar multas por retraso (`1000` por día entero de retraso) y exponer `GET /salud`. |
 | **PostgreSQL** | — | `5432` (interno) | Base de datos relacional (PostgreSQL 16) con volumen persistente y `healthcheck`. |
 | **Redis** | — | `6379` (interno) | Caché en memoria (Redis 7) con TTL de 60 segundos para el reporte de libros más prestados e invalidación al crear préstamos. |
@@ -27,13 +27,11 @@ Solución basada en el sistema de biblioteca del Parcial 1, evolucionada hacia u
 | `POST /api/auth/login` | Público | Valida email y contraseña (`400` si faltan o no son válidos); devuelve `401` con mensaje uniforme si las credenciales son incorrectas y emite JWT si son válidas. |
 | `POST /api/auth/registro` | Público | Registra un socio con contraseña de mínimo 8 caracteres, ignora rol enviado (asigna `SOCIO`), responde `201` con el socio sin `passwordHash` ni token, y `409` si el correo ya existe. |
 | `POST /api/prestamos` | Autenticado (`SOCIO` / `BIBLIOTECARIO`) | Obtiene el socio desde el JWT (`req.usuario.id`, ignorando `socioId` del cuerpo), registra el préstamo, invalida la caché del reporte y emite `prestamo:nuevo` a `bibliotecarios`. |
-| `GET /api/prestamos/mios` | Autenticado (`SOCIO` / `BIBLIOTECARIO`) | Devuelve los préstamos del usuario autenticado ordenados del más reciente al más antiguo, incluyendo `libro` (`id`, `titulo`, `autor`). |
 | `GET /api/socios/:id/prestamos` | Autenticado | `BIBLIOTECARIO` puede consultar el historial de cualquier socio; un `SOCIO` solo puede ver el propio y recibe `404` si solicita otro `id`. |
 | `POST /api/libros` | Solo `BIBLIOTECARIO` | Responde `401` sin token, `403` si el rol es `SOCIO` y `201` si el rol es `BIBLIOTECARIO`. |
-| `POST /api/libros/:id/portada` | Solo `BIBLIOTECARIO` | Sube imagen (`image/jpeg`, `image/png` o `image/webp`; máx. 1 MB → `413`, tipo no permitido → `415`, sin archivo → `400`, libro inexistente → `404`, rol no autorizado → `403`) y guarda `/portadas/<archivo>`. |
-| `GET /portadas/<archivo>` | Público | Sirve archivos estáticos de portadas (`200` con la imagen). |
+| `POST /api/libros/:id/portada` | Solo `BIBLIOTECARIO` | Sube imagen (`image/jpeg`, `image/png` o `image/webp`; máx. 1 MB → `413`, tipo no permitido → `415`, sin archivo → `400`, libro inexistente → `404`, rol no autorizado → `403`) y guarda el archivo en `/uploads/portadas/<archivo>`. |
 | `GET /api/reportes/mas-prestados` | Solo `BIBLIOTECARIO` | Retorna el top 3 de libros por cantidad de préstamos (desempate por `libroId` ascendente), cacheado 60 s en Redis (`"origen": "postgres"` / `"cache"`) con fallback a PostgreSQL. |
-| `PATCH /api/prestamos/:id/devolucion` | Autenticado | Marca el préstamo como `DEVUELTO`, calcula `diasRetraso` (`Math.floor`), consulta `POST /multas` (timeout de 3 s; si falla o excede el tiempo, responde con `{ pendiente: true, diasRetraso }`) y emite `prestamo:devuelto` a `socio:<id>`. |
+| `PATCH /api/prestamos/:id/devolucion` | Solo `BIBLIOTECARIO` | Requiere rol `BIBLIOTECARIO`, marca el préstamo como `DEVUELTO`, calcula `diasRetraso` (`Math.floor`), consulta `POST /multas` (timeout de 3 s; si falla o excede el tiempo, responde con `{ pendiente: true, diasRetraso }`) y emite `prestamo:devuelto` a `socio:<id>`. |
 | `/multas` (vía Gateway) | Bloqueado externamente | Responde `404` en el Gateway (`4000`); el microservicio `multas` (`4002`) solo acepta peticiones internas válidas con `x-token-interno`. |
 | `GET /salud` (Gateway / Core / Multas) | Público / Salud | Verifica el estado del Gateway, la conexión a PostgreSQL (`SELECT 1`) y la disponibilidad de `core` y `multas`. |
 | Socket.IO (`/socket.io`) | Autenticado por handshake | Exige JWT válido en `auth: { token }`; une a `socio:<id>` y, si es `BIBLIOTECARIO`, también a `bibliotecarios`. |
