@@ -1,0 +1,414 @@
+{
+  "info": {
+    "_postman_id": "ae8b8530-3314-42f9-8fcc-7cd1a43d3940",
+    "name": "Parcial 2 - Biblioteca Microservicios (Nicolás Córdoba)",
+    "description": "Colección de peticiones HTTP (GET, POST, PATCH) para probar la arquitectura de microservicios en Docker a través del Gateway (http://localhost:4000).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "57774640",
+    "_collection_link": "https://go.postman.co/collection/57774640-ae8b8530-3314-42f9-8fcc-7cd1a43d3940?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "1. Salud y Gateway",
+      "item": [
+        {
+          "name": "GET Salud Gateway (Core + Multas)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/salud",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "salud"
+              ]
+            },
+            "description": "Verifica el estado del Gateway, Core (PostgreSQL SELECT 1) y Multas (200 si todo ok, 503 si alguno está caído)."
+          },
+          "response": []
+        },
+        {
+          "name": "GET Multas bloqueado externamente (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/multas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "multas"
+              ]
+            },
+            "description": "Debe devolver 404 porque /multas está bloqueado externamente en el Gateway."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Autenticación",
+      "item": [
+        {
+          "name": "POST Login Bibliotecario (guarda tokenBiblio)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.token) {",
+                  "    pm.collectionVariables.set('tokenBiblio', data.token);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"marta@ucaldas.edu.co\",\n  \"password\": \"Biblio123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Inicia sesión como BIBLIOTECARIO y guarda automáticamente el JWT en {{tokenBiblio}}."
+          },
+          "response": []
+        },
+        {
+          "name": "POST Login Socio (guarda tokenSocio)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.token) {",
+                  "    pm.collectionVariables.set('tokenSocio', data.token);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"sofia@ucaldas.edu.co\",\n  \"password\": \"Socio123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Inicia sesión como SOCIO y guarda automáticamente el JWT en {{tokenSocio}}."
+          },
+          "response": []
+        },
+        {
+          "name": "POST Registro Socio (201 sin token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Nuevo Socio\",\n  \"email\": \"nuevo.socio@ucaldas.edu.co\",\n  \"password\": \"<PASSWORD_MIN_8_CHARS>\",\n  \"rol\": \"BIBLIOTECARIO\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/registro",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "registro"
+              ]
+            },
+            "description": "Registra un socio (contraseña >= 8 caracteres, ignora rol enviado y asigna SOCIO, responde 201 sin token ni passwordHash)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Préstamos y Devoluciones",
+      "item": [
+        {
+          "name": "POST Crear Préstamo (Socio)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenSocio}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"libroId\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/prestamos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "prestamos"
+              ]
+            },
+            "description": "Crea un préstamo usando el usuario del JWT, invalida la caché del reporte y emite prestamo:nuevo a bibliotecarios."
+          },
+          "response": []
+        },
+        {
+          "name": "GET Préstamos por Socio ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenBiblio}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/socios/{{socioId}}/prestamos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "socios",
+                "{{socioId}}",
+                "prestamos"
+              ]
+            },
+            "description": "Consulta el historial de préstamos de un socio (BIBLIOTECARIO ve cualquiera; SOCIO solo el propio o recibe 404 en otro id)."
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH Devolución de Préstamo",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenBiblio}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/prestamos/{{prestamoId}}/devolucion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "prestamos",
+                "{{prestamoId}}",
+                "devolucion"
+              ]
+            },
+            "description": "Marca el préstamo como DEVUELTO, calcula días de retraso, consulta POST /multas (timeout 3 s) y emite prestamo:devuelto a socio:<id>."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "4. Libros y Portadas",
+      "item": [
+        {
+          "name": "POST Crear Libro (Solo Bibliotecario)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenBiblio}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Arquitectura de Software\",\n  \"autor\": \"Mark Richards\",\n  \"isbn\": \"ISBN-999\",\n  \"ejemplares\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/libros",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "libros"
+              ]
+            },
+            "description": "Crea un libro (201 para BIBLIOTECARIO, 403 para SOCIO, 401 sin token)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST Subir Portada de Libro (Solo Bibliotecario)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenBiblio}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "portada",
+                  "type": "file",
+                  "src": [ ]
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/libros/{{libroId}}/portada",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "libros",
+                "{{libroId}}",
+                "portada"
+              ]
+            },
+            "description": "Sube imagen JPEG/PNG/WEBP (<= 1 MB -> 200 y guarda /portadas/<archivo>; > 1 MB -> 413; otro MIME -> 415; sin archivo -> 400; libro no existe -> 404)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "5. Reportes",
+      "item": [
+        {
+          "name": "GET Reporte Libros Más Prestados (Solo Bibliotecario)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenBiblio}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reportes/mas-prestados",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reportes",
+                "mas-prestados"
+              ]
+            },
+            "description": "Devuelve el top 3 de libros más prestados (desempate por libroId ascendente), cacheado 60 s en Redis ('origen': 'postgres' / 'cache') con fallback a PostgreSQL."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000"
+    },
+    {
+      "key": "tokenBiblio",
+      "value": ""
+    },
+    {
+      "key": "tokenSocio",
+      "value": ""
+    },
+    {
+      "key": "libroId",
+      "value": "1"
+    },
+    {
+      "key": "prestamoId",
+      "value": "1"
+    },
+    {
+      "key": "socioId",
+      "value": "3"
+    },
+    {
+      "key": "archivoPortada",
+      "value": "portada-ejemplo.png"
+    }
+  ]
+}
